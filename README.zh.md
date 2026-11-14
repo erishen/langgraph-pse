@@ -266,7 +266,7 @@ python tasks/interview-questions/run.py --resume work/docs/resume-pdf/zh-boss.md
 
 ## 许可证
 
-MIT
+MIT，见 [LICENSE](LICENSE)。
 
 ---
 
