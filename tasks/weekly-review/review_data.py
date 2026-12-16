@@ -43,6 +43,22 @@ def _clean(s) -> str:
     return (str(s) if s is not None else "").replace("|", "｜").replace("\n", " ").strip()
 
 
+def sparkline(values: list[int]) -> str:
+    """字符条 sparkline（▁▂▃▄▅▆▇█，0-max 归一化）：零依赖趋势图。
+
+    用于 weekly-review 的趋势「图表」——终端/markdown 内嵌字符条，
+    高度正比于值（0 = 最矮 ▁，max = 最高 █），全零时全 ▁。
+    纯字符串实现，零第三方依赖（不引 matplotlib/numpy）。
+    """
+    if not values:
+        return ""
+    blocks = "▁▂▃▄▅▆▇█"
+    mx = max(values)
+    if mx == 0:
+        return blocks[0] * len(values)
+    return "".join(blocks[min(7, int(v * 7 / mx + 0.5))] for v in values)
+
+
 def gather(db_path: str = DEFAULT_DB) -> dict:
     if not os.path.exists(db_path):
         raise FileNotFoundError(
@@ -225,6 +241,32 @@ def gather(db_path: str = DEFAULT_DB) -> dict:
         if staleness[cid] is not None and staleness[cid] > 30:
             d["stale_30d"] += 1
 
+    # 近 12 周互动/人数序列（每周一为界），用于 sparkline 趋势图。
+    trend_weeks = 12
+    trend_start = week_start - timedelta(days=7 * (trend_weeks - 1))
+    tw_rows = cur.execute(
+        "SELECT contact_date, COUNT(*), COUNT(DISTINCT contact_id) FROM contact_records "
+        "WHERE contact_date >= ? GROUP BY contact_date",
+        (trend_start.isoformat(),),
+    ).fetchall()
+    week_series = []
+    for k in range(trend_weeks):
+        ws = trend_start + timedelta(days=7 * k)
+        we = ws + timedelta(days=7)
+        inter = 0
+        cont = 0
+        for d, cnt, cc in tw_rows:
+            try:
+                dd = date.fromisoformat(d)
+            except (ValueError, TypeError):
+                continue
+            if ws <= dd < we:
+                inter += cnt
+                cont += cc
+        week_series.append(
+            {"week_start": ws.isoformat(), "interactions": inter, "contacts": cont}
+        )
+
     con.close()
 
     metrics = {
@@ -245,6 +287,7 @@ def gather(db_path: str = DEFAULT_DB) -> dict:
         "never_interacted": never_interacted,
         "follow_up_overdue": follow_up_overdue,
         "follow_up_due_7d": follow_up_due_7d,
+        "week_series": week_series,
     }
     return {
         "db_path": db_path,

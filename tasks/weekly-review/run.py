@@ -30,7 +30,7 @@ except Exception:
     pass  # 无 python-dotenv 时退化为直接用环境变量 / 默认路径
 
 sys.path.insert(0, str(BASE))
-from review_data import DEFAULT_DB, gather  # noqa: E402
+from review_data import DEFAULT_DB, gather, sparkline  # noqa: E402
 
 # 让通用核心能找到本任务的提示词 (tasks/weekly-review/prompts/*.md)
 sys.path.insert(0, str(BASE.parent.parent / "src"))
@@ -163,6 +163,11 @@ def main():
     print(f"   近30天活跃 {m['active_30d']} | 变冷(>30天) {m['stale_30d']} | 从未互动 {m['never_interacted']}")
     di = m["week_interactions_delta"]
     print(f"   本周互动环比上周: {di:+d} (上周 {m['week_interactions_prev']} 次 / {m['week_contacts_prev']} 人)")
+    ws = m.get("week_series", [])
+    if ws:
+        print(f"   近{len(ws)}周互动走势: {sparkline([w['interactions'] for w in ws])}"
+              f"  ({ws[-1]['week_start']} 起)")
+        print(f"   近{len(ws)}周涉及人数走势: {sparkline([w['contacts'] for w in ws])}")
     print(f"   跟进逾期 {m['follow_up_overdue']} | 7天内需跟进 {m['follow_up_due_7d']}")
 
     if not args.llm:
