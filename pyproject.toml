@@ -18,6 +18,16 @@ dev = [
     "ruff>=0.5",
 ]
 
+# uv 的 dev 组：Makefile 里 `uv run ruff` / `uv run pytest` 靠它装配。
+# 只有 [project.optional-dependencies] 时，ruff 是「可选 extra」，`uv sync`
+# 不装、`uv run ruff` 直接报 Failed to spawn: ruff（CI 就是这么红的）。
+# 两边写同样的版本区间：pip 用户仍能 `pip install -e ".[dev]"`。
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.5",
+]
+
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
